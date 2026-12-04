@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fic Shelf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm and bookish, a reader's own private library
+   IDEA: a bookshelf where every story is a spine, coloured by fandom and sized by length
+   PICTURE: the oxblood shelf of spines across the top; the reader is a clean white page
+   COLOUR and TYPE: oxblood shelf, white paper, marigold accent; Fraunces titles, Literata reading, Figtree UI
+   LAYOUT: shelf band, then search and filters, then the catalogue cards; reader is one calm column */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#140a0d);--ink:light-dark(#22161a,#f3e8ea);--mute:light-dark(#6e5b60,#b59ea4);--line:light-dark(#eadfe1,#3a252b);--card:light-dark(#ffffff,#1d1014);--soft:light-dark(#f7f1f2,#22141a);--shelf:light-dark(#4a1520,#2c0c13);--shelf2:light-dark(#36101a,#1c070c);--plank:light-dark(#8a4a2b,#5e3020);--acc:#f2a31b;--acc-ink:#2a1700}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.05;text-wrap:balance;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.spine:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:linear-gradient(var(--shelf),var(--shelf2));color:#fbeff1;padding:20px max(5vw,16px) 0}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:1240px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
+.brand h1{font-size:clamp(28px,4vw,40px)}
+.brand svg{flex:none}
+.tag{margin:6px auto 0;max-width:1240px;color:#e7c9ce;font-size:16px}
+.stats{color:#f6d79c;font-weight:600}
+.shelfwrap{max-width:1240px;margin:22px auto 0;position:relative}
+.shelf{display:flex;align-items:flex-end;gap:5px;overflow-x:auto;padding:14px 6px 0;min-height:260px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.plank{height:18px;background:linear-gradient(var(--plank),#3b1c10);border-radius:3px 3px 0 0;box-shadow:0 10px 24px rgba(0,0,0,.35);margin:0 -8px}
+.spine{flex:none;scroll-snap-align:start;position:relative;border:0;border-radius:4px 4px 1px 1px;cursor:pointer;color:#fff;padding:12px 0 10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:linear-gradient(90deg,rgba(0,0,0,.28),transparent 22%,rgba(255,255,255,.14) 48%,transparent 60%,rgba(0,0,0,.3)),var(--c);box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),2px 0 0 rgba(0,0,0,.25);transition:transform .25s}
+.spine:hover{transform:translateY(-10px)}
+.spine b{writing-mode:vertical-rl;transform:rotate(180deg);font:600 15px/1.1 Fraunces,serif;max-height:calc(100% - 34px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spine i{font-style:normal;font-size:11px;font-weight:700;opacity:.85;border-top:1px solid rgba(255,255,255,.5);padding-top:6px}
+.spine::before,.spine::after{content:"";position:absolute;left:5px;right:5px;height:2px;background:rgba(255,255,255,.45)}
+.spine::before{top:6px}.spine::after{bottom:34px}
+.spine.ghost{background:none;border:2px dashed rgba(255,255,255,.22);box-shadow:none;cursor:default}
+.spine.ghost::before,.spine.ghost::after{display:none}
+.spine.ghost:hover{transform:none}
+.emptynote{position:absolute;inset:14px 0 18px;display:grid;place-items:center;text-align:center;pointer-events:none}
+.emptynote div{background:var(--shelf2);padding:18px 22px;border-radius:14px;max-width:340px;pointer-events:auto;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.emptynote h2{font-size:24px;margin-bottom:6px}
+.emptynote p{margin:0 0 12px;color:#e7c9ce}
+.sync{max-width:1240px;margin:0 auto;padding:10px 0;font-size:13px;color:#e7c9ce;min-height:40px}
+</style>
+<header class="top" id="libTop">
+  <div class="nav">
+    <a class="brand" href="#">
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="6" width="7" height="26" rx="1.5" fill="#f2a31b"/><rect x="12" y="3" width="8" height="29" rx="1.5" fill="#e07a5f"/><rect x="22" y="9" width="6" height="23" rx="1.5" transform="rotate(-10 25 20)" fill="#f6d79c"/><rect x="1" y="32" width="34" height="3" rx="1" fill="#c98a5d"/></svg>
+      <h1>Fic Shelf</h1>
+    </a>
+    <button class="btn pri" id="newBtn" type="button"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>New story</button>
+  </div>
+  <p class="tag">Your AI-written fan fiction, shelved and ready to read. <span class="stats" id="stats"></span></p>
+  <div class="shelfwrap">
+    <div class="shelf" id="shelf" aria-label="Bookshelf"></div>
+    <div class="emptynote" id="emptyNote" hidden><div><h2>An empty shelf</h2><p>Add your first story, paste it in or import a .txt or .md file.</p><button class="btn pri" type="button" data-new>Add a story</button></div></div>
+    <div class="plank"></div>
+  </div>
+  <p class="sync" id="sync">Opening your library…</p>
+</header>
+
+<style>
+.lib{max-width:1240px;margin:0 auto;padding:28px max(5vw,16px) 64px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:22px}
+.search{flex:1 1 260px;position:relative}
+.search input{width:100%;min-height:46px;border-radius:999px;border:1px solid var(--line);background:var(--soft);padding:0 16px 0 42px;font-size:16px}
+.search svg{position:absolute;left:15px;top:14px;color:var(--mute)}
+.tools select{min-height:46px;border-radius:999px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px;max-width:100%}
+.favtog[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:18px}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 20px 18px 26px;overflow:hidden;display:flex;flex-direction:column;gap:8px}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--c)}
+.ct{font:700 22px/1.15 Fraunces,serif;color:var(--ink);text-decoration:none;padding-right:40px}
+.ct:hover{text-decoration:underline;text-decoration-color:var(--c);text-underline-offset:4px}
+.ct::after{content:"";position:absolute;inset:0}
+.fd{margin:0;color:var(--mute);font-size:14px;font-weight:600}
+.sum{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:15px}
+.meta,.tags{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.meta span{background:var(--soft);border-radius:6px;padding:2px 8px;white-space:nowrap}
+.meta .rt{color:#fff;font-weight:700}
+.tags span{color:var(--mute)}
+.star{position:absolute;top:10px;right:10px;z-index:1;width:44px;height:44px;border:0;background:none;cursor:pointer;color:var(--mute);display:grid;place-items:center;border-radius:50%}
+.star[aria-pressed=true]{color:var(--acc)}
+.star[aria-pressed=true] path{fill:currentColor}
+.none{color:var(--mute);text-align:center;padding:40px 0}
+.foot{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 40px;color:var(--mute);font-size:13px}
+</style>
+<main class="lib" id="lib">
+  <div class="tools">
+    <label class="search"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12.5 12.5l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Search titles, fandoms, characters, tags" aria-label="Search stories"></label>
+    <select id="fFandom" aria-label="Fandom"><option value="">All fandoms</option></select>
+    <select id="fRating" aria-label="Rating"><option value="">Any rating</option><option>General</option><option>Teen</option><option>Mature</option><option>Explicit</option></select>
+    <select id="fStatus" aria-label="Status"><option value="">Any status</option><option>Complete</option><option>In progress</option></select>
+    <select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="upd">Recently updated</option><option value="az">Title A–Z</option><option value="long">Longest first</option></select>
+    <button class="btn favtog" id="favOnly" type="button" aria-pressed="false">Favourites</button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <p class="none" id="none" hidden>No stories match these filters.</p>
+</main>
+<p class="foot" id="foot">Stories are saved to this page, so they're here on any device you open it from.</p>
+
+<style>
+.rbar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.rbar .in{max-width:980px;margin:0 auto;padding:6px max(4vw,12px);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rbar .tt{flex:1 1 140px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbar select{min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--card);padding:0 12px;max-width:200px}
+.prog{height:3px;background:var(--acc);width:0;transition:width .1s}
+.icon{width:44px;padding:0;justify-content:center}
+.rhead{background:var(--c);color:#fff;padding:clamp(32px,6vw,72px) max(5vw,16px) 36px}
+.rhead .in{max-width:720px;margin:0 auto}
+.rhead .fd{color:rgba(255,255,255,.85);font-size:15px}
+.rhead h2{font-size:clamp(34px,6vw,52px);margin:10px 0 14px}
+.rhead .meta span{background:rgba(0,0,0,.22);color:#fff}
+.rhead .sum{display:block;font:italic 18px/1.6 Literata,Georgia,serif;margin-top:16px;-webkit-line-clamp:unset}
+.rhead details{margin-top:16px;background:rgba(0,0,0,.18);border-radius:10px;padding:10px 14px}
+.rhead summary{cursor:pointer;font-weight:600}
+.rhead details p{white-space:pre-wrap;margin:8px 0 0;font-size:15px}
+.text{max-width:720px;margin:0 auto;padding:40px max(5vw,18px) 30px;font:var(--fs,19px)/1.75 Literata,Georgia,serif}
+.text p{margin:0 0 1.1em}
+.text h2{font-size:1.5em;margin:2.2em 0 1em;text-align:center;scroll-margin-top:70px}
+.text h2:first-child{margin-top:0}
+.text hr{border:0;text-align:center;margin:2em 0}
+.text hr::after{content:"⁂";color:var(--mute)}
+.rnav{max-width:720px;margin:0 auto;padding:10px max(5vw,18px) 70px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line)}
+.rnav a{max-width:48%}
+.loading{color:var(--mute);text-align:center}
+</style>
+<section id="reader" hidden>
+  <div class="rbar"><div class="in">
+    <a class="btn" href="#" aria-label="Back to shelf"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Shelf</a>
+    <span class="tt" id="rTitle"></span>
+    <select id="chapters" aria-label="Jump to chapter" hidden></select>
+    <button class="btn icon" id="smaller" type="button" aria-label="Smaller text">A−</button>
+    <button class="btn icon" id="bigger" type="button" aria-label="Larger text">A+</button>
+    <button class="btn" id="copyText" type="button">Copy text</button>
+    <button class="btn" id="editBtn" type="button">Edit</button>
+  </div><div class="prog" id="prog"></div></div>
+  <div class="rhead" id="rHead"></div>
+  <article class="text" id="rText"></article>
+  <nav class="rnav" id="rNav"></nav>
+</section>
+
+<style>
+dialog{width:min(760px,calc(100vw - 20px));max-height:calc(100dvh - 20px);border:0;border-radius:18px;padding:0;background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+dialog::backdrop{background:rgba(20,6,10,.6)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:18px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}
+.dh h2{font-size:26px}
+.form{padding:18px 22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.form label{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:14px}
+.form .full{grid-column:1/-1}
+.form input,.form select,.form textarea{border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:10px 12px;font-size:16px;font-weight:400;min-height:44px}
+.form textarea{resize:vertical}
+#fBody{min-height:300px;font:16px/1.6 Literata,Georgia,serif}
+.hint{font-weight:400;color:var(--mute);font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.df{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 22px 20px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--card)}
+.danger{color:#c0392b;border-color:color-mix(in srgb,#c0392b 40%,var(--line))}
+.err{color:#c0392b;font-size:14px;margin:0}
+@media(max-width:600px){.form{grid-template-columns:minmax(0,1fr)}.rbar .tt{display:none}.shelf{min-height:220px}}
+</style>
+<dialog id="ed" aria-labelledby="edTitle">
+  <form id="edForm" novalidate>
+    <div class="dh"><h2 id="edTitle">New story</h2><button class="btn icon" type="button" id="edClose" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+    <div class="form">
+      <label class="full">Title<input id="fTitle" required maxlength="200"></label>
+      <label>Fandom<input id="fFd" list="fdList" maxlength="120" placeholder="The source it's set in"><datalist id="fdList"></datalist></label>
+      <label>Characters or pairing<input id="fChars" maxlength="200"></label>
+      <label>Rating<select id="fRt"><option>General</option><option>Teen</option><option>Mature</option><option>Explicit</option></select></label>
+      <label>Status<select id="fSt"><option>Complete</option><option>In progress</option></select></label>
+      <label>Made with<input id="fAi" maxlength="80" placeholder="e.g. Claude"></label>
+      <label>Tags<input id="fTags" maxlength="400" placeholder="fluff, slow burn, AU"><span class="hint">Separate with commas</span></label>
+      <label class="full">Summary<textarea id="fSum" rows="3" maxlength="2000"></textarea></label>
+      <label class="full">Prompt you used <span class="hint">Optional, shown folded under the summary</span><textarea id="fPrompt" rows="3" maxlength="20000"></textarea></label>
+      <div class="full">
+        <div class="row"><label for="fBody" style="font-weight:600;font-size:14px">Story text</label><span><span class="hint" id="wc">0 words</span> <label class="btn" style="display:inline-flex;font-size:14px">Import .txt or .md<input type="file" id="fFile" accept=".txt,.md,.markdown,text/plain" hidden></label></span></div>
+        <textarea id="fBody" class="full" style="width:100%;margin-top:6px;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:12px" placeholder="Paste the story here. Start a line with # for a chapter title, use *** for a scene break, *italics* and **bold** work too."></textarea>
+      </div>
+    </div>
+    <div class="df">
+      <span><button class="btn danger" type="button" id="delBtn">Delete</button> <span id="delAsk" hidden>Delete for good? <button class="btn danger" type="button" id="delYes">Yes, delete</button> <button class="btn" type="button" id="delNo">Keep</button></span></span>
+      <p class="err" id="edErr"></p>
+      <button class="btn pri" type="submit" id="saveBtn">Save story</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const HUES=['#c8553d','#2f6690','#c48a12','#3a7d44','#8e3b6f','#1f8a8a','#5b5f97','#b5651d','#a23b4e','#4d7c8a'];
+const RT={General:'#3a7d44',Teen:'#2f6690',Mature:'#c8553d',Explicit:'#8e1b2b'};
+const hue=s=>{let h=7;for(const c of String(s||'?').toLowerCase())h=(h*31+c.charCodeAt(0))|0;return HUES[Math.abs(h)%HUES.length]};
+const wcount=t=>{const m=String(t||'').trim().match(/\S+/g);return m?m.length:0};
+const n=x=>Number(x||0).toLocaleString();
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const LK='ficshelf-local',CH=60000;
+const STAR='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+let stories=[],db=null,local=false,canWrite=true,loaded=false,current=null,editing=null,bodies=new Map(),routed=false;
+const F={q:'',fandom:'',rating:'',status:'',fav:false,sort:'new'};
+const sync=t=>{$('#sync').textContent=t};
+const newId=()=>'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+const store={
+  async save(meta,body){
+    const parts=[];for(let i=0;i<body.length;i+=CH)parts.push(body.slice(i,i+CH));if(!parts.length)parts.push('');
+    if(db){
+      const old=stories.find(s=>s.id===meta.id)?.parts||0;
+      for(let i=0;i<parts.length;i++)await db.doc('texts/'+meta.id+'_'+i).set({t:parts[i]});
+      for(let i=parts.length;i<old;i++)await db.doc('texts/'+meta.id+'_'+i).delete();
+      await db.doc('stories/'+meta.id).set({...meta,parts:parts.length});
+    }else{
+      const all=ls.get(LK,[]);const i=all.findIndex(s=>s.id===meta.id);const rec={...meta,body};
+      if(i<0)all.push(rec);else all[i]=rec;ls.set(LK,all);loadLocal();
+    }
+    bodies.set(meta.id,body);
+  },
+  async body(id){
+    if(bodies.has(id))return bodies.get(id);
+    let t='';
+    if(db){const k=stories.find(s=>s.id===id)?.parts||1;const snaps=await Promise.all(Array.from({length:k},(_,i)=>db.doc('texts/'+id+'_'+i).get()));t=snaps.map(x=>x.exists?String(x.data().t||''):'').join('')}
+    else t=(ls.get(LK,[]).find(s=>s.id===id)||{}).body||'';
+    bodies.set(id,t);return t;
+  },
+  async remove(s){
+    if(db){await db.doc('stories/'+s.id).delete();for(let i=0;i<(s.parts||1);i++)await db.doc('texts/'+s.id+'_'+i).delete()}
+    else{ls.set(LK,ls.get(LK,[]).filter(x=>x.id!==s.id));loadLocal()}
+    bodies.delete(s.id);
+  },
+  async patch(s,obj){
+    if(db)await db.doc('stories/'+s.id).update(obj);
+    else{const all=ls.get(LK,[]);const r=all.find(x=>x.id===s.id);if(r)Object.assign(r,obj);ls.set(LK,all);loadLocal()}
+  }
+};
+function loadLocal(){stories=ls.get(LK,[]).map(({body,...m})=>m);loaded=true;render();if(!routed){routed=true;route()}}
+
+function view(){
+  const q=F.q.trim().toLowerCase();
+  let list=stories.filter(s=>(!F.fandom||s.fandom===F.fandom)&&(!F.rating||s.rating===F.rating)&&(!F.status||s.status===F.status)&&(!F.fav||s.fav)&&(!q||[s.title,s.fandom,s.chars,s.summary,s.ai,(s.tags||[]).join(' ')].join(' ').toLowerCase().includes(q)));
+  const by={new:(a,b)=>(b.created||0)-(a.created||0),upd:(a,b)=>(b.updated||0)-(a.updated||0),az:(a,b)=>String(a.title).localeCompare(String(b.title)),long:(a,b)=>(b.words||0)-(a.words||0)};
+  return list.sort(by[F.sort]);
+}
+
+function render(){
+  const fds=[...new Set(stories.map(s=>s.fandom).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const words=stories.reduce((a,s)=>a+(s.words||0),0);
+  $('#stats').textContent=stories.length?`${n(stories.length)} ${stories.length===1?'story':'stories'} · ${n(words)} words · ${fds.length} ${fds.length===1?'fandom':'fandoms'}`:'';
+  const sel=$('#fFandom'),cur=F.fandom;
+  sel.innerHTML='<option value="">All fandoms</option>'+fds.map(f=>`<option>${esc(f)}</option>`).join('');
+  sel.value=fds.includes(cur)?cur:'';F.fandom=sel.value;
+  $('#fdList').innerHTML=fds.map(f=>`<option value="${esc(f)}">`).join('');
+  const list=view();
+  const shelf=$('#shelf');
+  if(!stories.length){
+    const hs=[200,170,225,185,150,210,190,230,165,205,180,215];
+    shelf.innerHTML=hs.map(h=>`<div class="spine ghost" style="height:${h}px;width:${34+h%5*6}px"></div>`).join('');
+    $('#emptyNote').hidden=!loaded;
+  }else{
+    $('#emptyNote').hidden=true;
+    shelf.innerHTML=list.slice(0,60).map(s=>{const w=s.words||0;const h=Math.round(160+Math.min(80,Math.sqrt(w)/2.2));const wd=Math.round(36+Math.min(28,w/1500));
+      return `<button class="spine" type="button" data-open="${esc(s.id)}" style="--c:${hue(s.fandom)};height:${h}px;width:${wd}px" title="${esc(s.title)}"><b>${esc(s.title)}</b><i>${esc((s.fandom||'?').trim().slice(0,2).toUpperCase())}</i></button>`}).join('');
+  }
+  $('#grid').innerHTML=list.map(card).join('');
+  $('#none').hidden=!(stories.length&&!list.length);
+  document.querySelectorAll('[data-new],#newBtn').forEach(b=>b.hidden=!canWrite);
+}
+
+function card(s){
+  const tags=(s.tags||[]).slice(0,6);
+  return `<article class="card" style="--c:${hue(s.fandom)}">
+  ${canWrite?`<button class="star" type="button" data-fav="${esc(s.id)}" aria-pressed="${!!s.fav}" aria-label="Favourite">${STAR}</button>`:''}
+  <a class="ct" href="#s-${esc(s.id)}">${esc(s.title||'Untitled')}</a>
+  <p class="fd">${esc(s.fandom||'No fandom')}${s.chars?' · '+esc(s.chars):''}</p>
+  ${s.summary?`<p class="sum">${esc(s.summary)}</p>`:''}
+  <div class="meta"><span class="rt" style="background:${RT[s.rating]||'#666'}">${esc(s.rating||'General')}</span><span>${esc(s.status||'Complete')}</span><span>${n(s.words)} words</span>${s.ai?`<span>Made with ${esc(s.ai)}</span>`:''}</div>
+  ${tags.length?`<div class="tags">${tags.map(t=>`<span>#${esc(t)}</span>`).join(' ')}</div>`:''}
+  </article>`;
+}
+
+/* ---------- reader ---------- */
+const inline=t=>t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*\w])\*(?!\s)(.+?)\*(?!\w)/g,'$1<em>$2</em>').replace(/(^|\W)_(?!\s)(.+?)_(?!\w)/g,'$1<em>$2</em>');
+function toHTML(t){
+  const lines=String(t).replace(/\r/g,'').split('\n'),blank=/\n\s*\n/.test(t);
+  const out=[],chs=[];let para=[];
+  const flush=()=>{if(para.length){out.push('<p>'+inline(esc(para.join(' ')))+'</p>');para=[]}};
+  for(const raw of lines){
+    const l=raw.trim();
+    if(!l){flush();continue}
+    if(/^(\*\s*){3,}$|^-{3,}$|^~{3,}$|^(#\s*){3,}$/.test(l)){flush();out.push('<hr>');continue}
+    const m=l.match(/^#{1,3}\s+(.+)$/);
+    const h=m?m[1]:(l.length<70&&/^(chapter|part|prologue|epilogue|interlude)\b/i.test(l)?l:null);
+    if(h){flush();chs.push(h);out.push(`<h2 id="ch-${chs.length}">${inline(esc(h))}</h2>`);continue}
+    para.push(l);if(!blank)flush();
+  }
+  flush();return{html:out.join(''),chs};
+}
+let fs=ls.get('ficshelf-fs',19);
+const applyFs=()=>{$('#rText').style.setProperty('--fs',fs+'px')};
+function head(s){
+  $('#rTitle').textContent=s.title||'Untitled';
+  $('#rHead').style.setProperty('--c',hue(s.fandom));
+  $('#rHead').innerHTML=`<div class="in"><p class="fd">${esc(s.fandom||'No fandom')}${s.chars?' · '+esc(s.chars):''}</p><h2>${esc(s.title||'Untitled')}</h2>
+  <div class="meta"><span>${esc(s.rating||'General')}</span><span>${esc(s.status||'Complete')}</span><span>${n(s.words)} words</span><span>about ${Math.max(1,Math.round((s.words||0)/230))} min</span>${s.ai?`<span>Made with ${esc(s.ai)}</span>`:''}</div>
+  ${(s.tags||[]).length?`<div class="tags" style="margin-top:10px;opacity:.9">${s.tags.map(t=>`<span style="color:#fff">#${esc(t)}</span>`).join(' ')}</div>`:''}
+  ${s.summary?`<p class="sum">${esc(s.summary)}</p>`:''}
+  ${s.prompt?`<details><summary>The prompt</summary><p>${esc(s.prompt)}</p></details>`:''}</div>`;
+  $('#editBtn').hidden=!canWrite;
+}
+async function openReader(id){
+  const s=stories.find(x=>x.id===id);
+  $('#libTop').hidden=$('#lib').hidden=$('#foot').hidden=true;$('#reader').hidden=false;
+  if(!s){$('#rHead').innerHTML='';$('#rNav').innerHTML='';$('#rText').innerHTML=`<p class="loading">${loaded?'This story isn\'t on the shelf any more. <a href="#">Back to the shelf</a>':'Opening the story…'}</p>`;current=null;return}
+  const same=current&&current.id===id;current=s;head(s);
+  if(same)return;
+  applyFs();$('#chapters').hidden=true;
+  $('#rText').innerHTML='<p class="loading">Opening the story…</p>';window.scrollTo(0,0);
+  let t;try{t=await store.body(id)}catch(e){$('#rText').innerHTML='<p class="loading">Couldn\'t load the text right now. Try again in a moment.</p>';return}
+  if(!current||current.id!==id)return;
+  const {html,chs}=toHTML(t);
+  $('#rText').innerHTML=html||'<p class="loading">This story has no text yet.</p>';
+  const ch=$('#chapters');
+  if(chs.length>1){ch.innerHTML='<option value="">Chapters</option>'+chs.map((c,i)=>`<option value="${i+1}">${esc(c)}</option>`).join('');ch.hidden=false}
+  const list=view(),i=list.findIndex(x=>x.id===id),prev=list[i-1],next=list[i+1];
+  $('#rNav').innerHTML=`${prev?`<a class="btn" href="#s-${esc(prev.id)}">← ${esc(prev.title)}</a>`:'<span></span>'}${next?`<a class="btn" href="#s-${esc(next.id)}">${esc(next.title)} →</a>`:'<a class="btn" href="#">Back to the shelf</a>'}`;
+  const pos=ls.get('ficshelf-pos-'+id,0);
+  requestAnimationFrame(()=>{if(pos>0.02)window.scrollTo(0,pos*(document.documentElement.scrollHeight-innerHeight));prog()});
+}
+function showLib(){current=null;$('#reader').hidden=true;$('#libTop').hidden=$('#lib').hidden=$('#foot').hidden=false}
+function route(){const m=location.hash.match(/^#s-([A-Za-z0-9]+)$/);if(m)openReader(m[1]);else{const was=!$('#reader').hidden;showLib();if(was)window.scrollTo(0,0)}}
+let st=0;
+function prog(){if(!current)return;const max=document.documentElement.scrollHeight-innerHeight;const f=max>0?Math.min(1,scrollY/max):0;$('#prog').style.width=(f*100)+'%';clearTimeout(st);const id=current.id;st=setTimeout(()=>ls.set('ficshelf-pos-'+id,f),300)}
+addEventListener('scroll',prog,{passive:true});
+addEventListener('hashchange',route);
+$('#chapters').addEventListener('change',e=>{const el=document.getElementById('ch-'+e.target.value);if(el)el.scrollIntoView({behavior:'smooth'});e.target.value=''});
+$('#smaller').addEventListener('click',()=>{fs=Math.max(15,fs-1);ls.set('ficshelf-fs',fs);applyFs()});
+$('#bigger').addEventListener('click',()=>{fs=Math.min(26,fs+1);ls.set('ficshelf-fs',fs);applyFs()});
+$('#copyText').addEventListener('click',async e=>{const b=e.currentTarget;if(!current)return;const t=bodies.get(current.id)||'';try{await navigator.clipboard.writeText((current.title||'')+'\n\n'+t);b.textContent='Copied'}catch(err){b.textContent='Copy blocked'}setTimeout(()=>b.textContent='Copy text',1600)});
+$('#editBtn').addEventListener('click',()=>{if(current)openEditor(current)});
+
+/* ---------- library events ---------- */
+$('#q').addEventListener('input',e=>{F.q=e.target.value;render()});
+$('#fFandom').addEventListener('change',e=>{F.fandom=e.target.value;render()});
+$('#fRating').addEventListener('change',e=>{F.rating=e.target.value;render()});
+$('#fStatus').addEventListener('change',e=>{F.status=e.target.value;render()});
+$('#sort').addEventListener('change',e=>{F.sort=e.target.value;ls.set('ficshelf-sort',F.sort);render()});
+$('#favOnly').addEventListener('click',e=>{F.fav=!F.fav;e.currentTarget.setAttribute('aria-pressed',F.fav);render()});
+F.sort=ls.get('ficshelf-sort','new');$('#sort').value=F.sort;
+document.addEventListener('click',async e=>{
+  const o=e.target.closest('[data-open]');if(o){location.hash='s-'+o.dataset.open;return}
+  if(e.target.closest('[data-new]')){openEditor(null);return}
+  const f=e.target.closest('[data-fav]');
+  if(f){const s=stories.find(x=>x.id===f.dataset.fav);if(!s)return;f.setAttribute('aria-pressed',!s.fav);try{await store.patch(s,{fav:!s.fav})}catch(err){writeFail(err)}}
+});
+$('#newBtn').addEventListener('click',()=>openEditor(null));
+
+/* ---------- editor ---------- */
+const ed=$('#ed');
+const val=(id,v)=>{$(id).value=v??''};
+async function openEditor(s){
+  editing=s;$('#edTitle').textContent=s?'Edit story':'New story';$('#edErr').textContent='';
+  $('#delBtn').hidden=!s;$('#delAsk').hidden=true;
+  val('#fTitle',s?.title);val('#fFd',s?.fandom);val('#fChars',s?.chars);val('#fRt',s?.rating||'General');val('#fSt',s?.status||'Complete');
+  val('#fAi',s?s.ai:ls.get('ficshelf-ai',''));val('#fTags',(s?.tags||[]).join(', '));val('#fSum',s?.summary);val('#fPrompt',s?.prompt);
+  val('#fBody','');$('#wc').textContent='0 words';
+  try{ed.showModal()}catch(err){ed.setAttribute('open','')}
+  if(s){$('#fBody').placeholder='Loading the text…';$('#fBody').disabled=true;try{val('#fBody',await store.body(s.id))}catch(err){$('#edErr').textContent='Couldn\'t load the text.'}$('#fBody').disabled=false;$('#fBody').placeholder='';wc()}
+  else $('#fTitle').focus();
+}
+const wc=()=>{$('#wc').textContent=n(wcount($('#fBody').value))+' words'};
+$('#fBody').addEventListener('input',wc);
+$('#edClose').addEventListener('click',()=>ed.close());
+$('#fFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{val('#fBody',String(r.result));if(!$('#fTitle').value.trim())val('#fTitle',f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' '));wc()};r.readAsText(f);e.target.value=''});
+$('#edForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const title=$('#fTitle').value.trim(),body=$('#fBody').value;
+  if(!title){$('#edErr').textContent='Give the story a title.';$('#fTitle').focus();return}
+  if(!body.trim()){$('#edErr').textContent='Paste or import the story text.';$('#fBody').focus();return}
+  const now=Date.now(),id=editing?editing.id:newId();
+  const meta={id,title,fandom:$('#fFd').value.trim(),chars:$('#fChars').value.trim(),rating:$('#fRt').value,status:$('#fSt').value,ai:$('#fAi').value.trim(),
+    tags:$('#fTags').value.split(',').map(t=>t.trim()).filter(Boolean).slice(0,30),summary:$('#fSum').value.trim(),prompt:$('#fPrompt').value.trim(),
+    words:wcount(body),fav:!!editing?.fav,created:editing?.created||now,updated:now};
+  const b=$('#saveBtn');b.disabled=true;b.textContent='Saving…';$('#edErr').textContent='';
+  try{
+    await store.save(meta,body);ls.set('ficshelf-ai',meta.ai);ed.close();
+    if(current&&current.id===id){current=null;openReader(id)}else location.hash='s-'+id;
+  }catch(err){writeFail(err)}
+  b.disabled=false;b.textContent='Save story';
+});
+$('#delBtn').addEventListener('click',()=>{$('#delAsk').hidden=false;$('#delBtn').hidden=true});
+$('#delNo').addEventListener('click',()=>{$('#delAsk').hidden=true;$('#delBtn').hidden=false});
+$('#delYes').addEventListener('click',async()=>{if(!editing)return;try{await store.remove(editing);ed.close();location.hash=''}catch(err){writeFail(err)}});
+function writeFail(err){
+  const c=err&&err.code;
+  const msg=c==='quota_exceeded'?'Your shelf is full. Delete a few stories to make room.':c==='invalid_argument'||c==='not_granted'?'You can read this shelf but not change it.':'Couldn\'t save just now. Try again in a moment.';
+  $('#edErr').textContent=msg;sync(msg);
+  if(c==='invalid_argument'||c==='not_granted'){canWrite=false;render()}
+}
+
+/* ---------- start ---------- */
+render();
+(async()=>{
+  let api=null;
+  try{api=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){api=null}
+  if(!api){local=true;sync('Saved in this browser only, so stories stay on this device.');$('#foot').textContent='Stories on this view are kept in this browser only.';loadLocal();return}
+  db=api;
+  try{const u=await window.claude.use('user');if(u&&u.can){const c=await u.can('data.write');if(c===false)canWrite=false}}catch(e){}
+  const t=setTimeout(()=>{if(!loaded)sync('Your shelf is taking a while to load. Check your connection.');else sync('Showing a saved copy; it may be out of date.')},10000);
+  db.collection('stories').onSnapshot(snap=>{
+    stories=snap.docs.map(d=>({...d.data(),id:d.id}));loaded=true;
+    if(!snap.metadata.fromCache){clearTimeout(t);sync('')}
+    render();
+    if(!routed){routed=true;route()}else if(current){const s=stories.find(x=>x.id===current.id);if(s){current=s;head(s)}}
+  },err=>{clearTimeout(t);loaded=true;render();sync('Couldn\'t reach your shelf right now. Reload the page to try again.')});
+})();
+route();
+}
+</script>
+</body>
+</html>
