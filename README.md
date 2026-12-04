@@ -7,6 +7,7 @@ A bookshelf-style website for keeping and reading AI-generated fan fiction.
 - The reader view has chapter navigation, adjustable text size, a progress bar and remembered reading position.
 - Story fields: title, fandom, characters or pairing, rating, status, tags, summary, the AI used, and the prompt.
 - Stories can be pasted in or imported from `.txt` or `.md` files.
+- **Import AI chats**: load a ChatGPT or Claude data export (the `.zip`, or the `conversations.json` inside it), pick the chats that hold stories, and each one becomes a story. Its first message becomes the prompt, and the AI's replies become the text, either all of them as parts or only the longest or last one. Chat filler such as "Sure! Here's your story:" and "Let me know if…" is removed, and chats already on the shelf are marked.
 
 ## Formatting story text
 
